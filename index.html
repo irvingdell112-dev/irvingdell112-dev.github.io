@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>金属价格查询</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0f172a;--soft:#f1f5f9}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:760px;margin:0 auto;padding:16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,23,42,.03)}
+    h1{font-size:24px;margin:0 0 8px} .muted{color:var(--muted);font-size:13px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){.row{grid-template-columns:1fr}}
+    input,select,button,textarea{width:100%;padding:13px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+    button{background:var(--accent);color:#fff;border:none;font-weight:600}
+    button.secondary{background:#fff;color:var(--text);border:1px solid var(--line)}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .item{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+    .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+    .name{font-size:18px;font-weight:700}.price{font-size:22px;font-weight:800;white-space:nowrap}
+    .tag{display:inline-block;padding:3px 8px;border-radius:999px;background:var(--soft);font-size:12px;color:var(--muted);margin-right:6px}
+    .empty{padding:20px;text-align:center;color:var(--muted)}
+    .actions{display:flex;gap:8px;margin-top:10px}.actions button{padding:10px 12px;font-size:14px}
+    .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .footer{font-size:12px;color:var(--muted);padding:8px 2px 24px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>金属价格查询</h1>
+    <div class="muted">仅做查价与改价。数据默认保存在当前浏览器本地，不会自动上传。</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input id="search" placeholder="搜索名称，例如：紫铜 / 304 / 重废" />
+      <select id="filterCat">
+        <option value="">全部分类</option>
+        <option>废钢</option><option>铜</option><option>铝</option><option>不锈钢</option><option>其他</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <select id="cat"><option>废钢</option><option>铜</option><option>铝</option><option>不锈钢</option><option>其他</option></select>
+      <input id="name" placeholder="名称，例如：重废 / 紫铜 / 304" />
+      <input id="price" type="number" step="0.01" placeholder="价格（元/公斤）" />
+      <input id="remark" placeholder="备注（可选）" />
+    </div>
+    <div class="actions">
+      <button id="saveBtn">保存 / 更新</button>
+      <button class="secondary" id="resetBtn">清空输入</button>
+      <button class="secondary" id="loadDemoBtn">载入示例</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <button class="secondary" id="exportBtn">导出备份</button>
+      <label><input id="importFile" type="file" accept="application/json" style="display:none"><button class="secondary" type="button" id="importBtn">导入备份</button></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="list" class="list"></div>
+  </div>
+
+  <div class="footer">建议：在 Safari 打开后，点“分享”→“添加到主屏幕”，以后像 App 一样使用。</div>
+</div>
+<script>
+const KEY='metal-price-simple-v2';
+const HIS='metal-price-history-v2';
+const $=id=>document.getElementById(id);
+const state={items:load(KEY,[]),history:load(HIS,[]),editingId:null};
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state.items));localStorage.setItem(HIS,JSON.stringify(state.history));render();}
+function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
+function fmtDate(ts){const d=new Date(ts);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function render(){
+  const q=$('search').value.trim().toLowerCase(); const cat=$('filterCat').value;
+  const list=state.items
+    .filter(x=>!cat||x.category===cat)
+    .filter(x=>!q||x.name.toLowerCase().includes(q)||x.category.toLowerCase().includes(q)||String(x.price).includes(q))
+    .sort((a,b)=>a.category.localeCompare(b.category,'zh')||a.name.localeCompare(b.name,'zh'));
+  $('list').innerHTML=list.length?list.map(x=>`
+    <div class="item">
+      <div class="top">
+        <div>
+          <div><span class="tag">${escapeHtml(x.category)}</span></div>
+          <div class="name">${escapeHtml(x.name)}</div>
+          <div class="muted">更新：${fmtDate(x.updatedAt)}${x.remark?` ｜ ${escapeHtml(x.remark)}`:''}</div>
+        </div>
+        <div class="price">¥ ${Number(x.price).toFixed(2)}</div>
+      </div>
+      <div class="actions">
+        <button class="secondary" onclick="editItem('${x.id}')">编辑</button>
+        <button class="secondary" onclick="showHistory('${x.id}')">历史</button>
+        <button class="secondary" onclick="deleteItem('${x.id}')">删除</button>
+      </div>
+      <div id="his-${x.id}" class="muted" style="margin-top:8px;display:none"></div>
+    </div>`).join(''):'<div class="empty">还没有数据，先录入几条常用品类。</div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function editItem(id){const x=state.items.find(v=>v.id===id); if(!x)return; state.editingId=id; $('cat').value=x.category; $('name').value=x.name; $('price').value=x.price; $('remark').value=x.remark||''; window.scrollTo({top:0,behavior:'smooth'});}
+function showHistory(id){const box=document.getElementById(`his-${id}`); const rows=state.history.filter(h=>h.itemId===id).sort((a,b)=>b.time-a.time).slice(0,10); box.style.display=box.style.display==='none'?'block':'none'; if(box.style.display==='block'){box.innerHTML=rows.length?rows.map(r=>`${fmtDate(r.time)}：¥ ${Number(r.price).toFixed(2)}`).join('<br>'):'暂无历史';}}
+function deleteItem(id){if(!confirm('确认删除这条价格？'))return; state.items=state.items.filter(x=>x.id!==id); save();}
+$('saveBtn').onclick=()=>{
+  const category=$('cat').value.trim(), name=$('name').value.trim(), price=Number($('price').value), remark=$('remark').value.trim();
+  if(!name||!Number.isFinite(price)){alert('请先填名称和价格');return;}
+  if(state.editingId){
+    const x=state.items.find(v=>v.id===state.editingId); if(!x)return;
+    if(Number(x.price)!==price) state.history.push({itemId:x.id,price:x.price,time:Date.now()});
+    Object.assign(x,{category,name,price,remark,updatedAt:Date.now()});
+    state.editingId=null;
+  }else{
+    const existing=state.items.find(v=>v.category===category&&v.name===name);
+    if(existing){ if(Number(existing.price)!==price) state.history.push({itemId:existing.id,price:existing.price,time:Date.now()}); Object.assign(existing,{price,remark,updatedAt:Date.now()}); }
+    else state.items.push({id:uid(),category,name,price,remark,updatedAt:Date.now()});
+  }
+  clearForm(); save();
+};
+function clearForm(){$('cat').value='废钢'; $('name').value=''; $('price').value=''; $('remark').value=''; state.editingId=null;}
+$('resetBtn').onclick=clearForm;
+$('search').oninput=render; $('filterCat').onchange=render;
+$('loadDemoBtn').onclick=()=>{ if(!confirm('会加入一批示例数据，继续吗？'))return; const demo=[['废钢','重废',2.35],['废钢','钢筋头',2.48],['铜','紫铜',56],['铜','黄铜',38.5],['铝','断桥铝',14.2],['不锈钢','304',8.2]]; demo.forEach(([category,name,price])=>{ if(!state.items.find(v=>v.category===category&&v.name===name)) state.items.push({id:uid(),category,name,price,remark:'',updatedAt:Date.now()});}); save(); };
+$('exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify({items:state.items,history:state.history},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='metal-price-backup.json'; a.click(); URL.revokeObjectURL(a.href); };
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{ const file=e.target.files[0]; if(!file)return; const fr=new FileReader(); fr.onload=()=>{ try{ const data=JSON.parse(fr.result); if(!Array.isArray(data.items)) throw new Error('bad'); state.items=data.items; state.history=Array.isArray(data.history)?data.history:[]; save(); alert('导入成功'); }catch(err){ alert('导入失败：文件格式不对'); } }; fr.readAsText(file); };
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+render();
+</script>
+</body>
+</html>
