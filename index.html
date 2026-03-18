@@ -4,34 +4,48 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
-  <title>金属价格查询</title>
+  <title>金属价格查询（趋势版）</title>
   <link rel="manifest" href="manifest.webmanifest">
   <style>
-    :root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0f172a;--soft:#f1f5f9}
+    :root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0f172a;--soft:#f1f5f9;--good:#166534;--bad:#b91c1c}
     *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-    .wrap{max-width:760px;margin:0 auto;padding:16px}
+    .wrap{max-width:860px;margin:0 auto;padding:16px}
     .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,23,42,.03)}
-    h1{font-size:24px;margin:0 0 8px} .muted{color:var(--muted);font-size:13px}
-    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:640px){.row{grid-template-columns:1fr}}
+    h1{font-size:24px;margin:0 0 8px} h2{font-size:18px;margin:0 0 10px}
+    .muted{color:var(--muted);font-size:13px} .tiny{font-size:12px;color:var(--muted)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px} .row4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px}
+    @media(max-width:760px){.row,.row4{grid-template-columns:1fr}}
     input,select,button,textarea{width:100%;padding:13px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
-    button{background:var(--accent);color:#fff;border:none;font-weight:600}
-    button.secondary{background:#fff;color:var(--text);border:1px solid var(--line)}
+    button{background:var(--accent);color:#fff;border:none;font-weight:600} button.secondary{background:#fff;color:var(--text);border:1px solid var(--line)}
     .list{display:flex;flex-direction:column;gap:10px}
     .item{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
     .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
     .name{font-size:18px;font-weight:700}.price{font-size:22px;font-weight:800;white-space:nowrap}
     .tag{display:inline-block;padding:3px 8px;border-radius:999px;background:var(--soft);font-size:12px;color:var(--muted);margin-right:6px}
     .empty{padding:20px;text-align:center;color:var(--muted)}
-    .actions{display:flex;gap:8px;margin-top:10px}.actions button{padding:10px 12px;font-size:14px}
+    .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.actions button{padding:10px 12px;font-size:14px;width:auto}
     .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .footer{font-size:12px;color:var(--muted);padding:8px 2px 24px}
+    .delta-up{color:var(--good);font-weight:700}.delta-down{color:var(--bad);font-weight:700}.delta-flat{color:var(--muted);font-weight:700}
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-end;justify-content:center;padding:0;z-index:50}
+    .modal.show{display:flex}
+    .panel{background:#fff;width:100%;max-width:860px;border-radius:20px 20px 0 0;padding:16px;max-height:88vh;overflow:auto}
+    .panelHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+    .closeBtn{width:auto;padding:10px 14px}
+    canvas{width:100%;height:240px;border:1px solid var(--line);border-radius:14px;background:#fff}
+    .historyTable{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    .historyRow{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+    .historyRow:first-child{border-top:none;background:var(--soft);font-weight:700}
+    .quickStats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:10px 0 12px}
+    @media(max-width:760px){.quickStats{grid-template-columns:1fr}}
+    .stat{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--soft)}
   </style>
 </head>
 <body>
 <div class="wrap">
   <div class="card">
-    <h1>金属价格查询</h1>
-    <div class="muted">仅做查价与改价。数据默认保存在当前浏览器本地，不会自动上传。</div>
+    <h1>金属价格查询（趋势版）</h1>
+    <div class="muted">改价时会自动记录历史。点“趋势”可查看走势和最近变动。</div>
   </div>
 
   <div class="card">
@@ -45,7 +59,7 @@
   </div>
 
   <div class="card">
-    <div class="row">
+    <div class="row4">
       <select id="cat"><option>废钢</option><option>铜</option><option>铝</option><option>不锈钢</option><option>其他</option></select>
       <input id="name" placeholder="名称，例如：重废 / 紫铜 / 304" />
       <input id="price" type="number" step="0.01" placeholder="价格（元/公斤）" />
@@ -56,6 +70,7 @@
       <button class="secondary" id="resetBtn">清空输入</button>
       <button class="secondary" id="loadDemoBtn">载入示例</button>
     </div>
+    <div class="tiny" style="margin-top:8px">新增时会建立当前价格；更新已有品类时，旧价格会自动写入历史。</div>
   </div>
 
   <div class="card">
@@ -71,65 +86,193 @@
 
   <div class="footer">建议：在 Safari 打开后，点“分享”→“添加到主屏幕”，以后像 App 一样使用。</div>
 </div>
+
+<div id="trendModal" class="modal" aria-hidden="true">
+  <div class="panel">
+    <div class="panelHead">
+      <div>
+        <h2 id="trendTitle">价格趋势</h2>
+        <div id="trendSub" class="muted"></div>
+      </div>
+      <button class="secondary closeBtn" id="closeTrend">关闭</button>
+    </div>
+    <div class="quickStats">
+      <div class="stat"><div class="tiny">当前价格</div><div id="statNow" style="font-size:24px;font-weight:800">-</div></div>
+      <div class="stat"><div class="tiny">较上次</div><div id="statDelta" style="font-size:24px;font-weight:800">-</div></div>
+      <div class="stat"><div class="tiny">记录数</div><div id="statCount" style="font-size:24px;font-weight:800">-</div></div>
+    </div>
+    <div class="actions" style="margin-bottom:10px">
+      <button class="secondary rangeBtn" data-range="30">近30天</button>
+      <button class="secondary rangeBtn" data-range="90">近90天</button>
+      <button class="secondary rangeBtn" data-range="0">全部</button>
+    </div>
+    <canvas id="trendCanvas" width="800" height="240"></canvas>
+    <div id="trendEmpty" class="empty" style="display:none">历史记录太少，至少改价一次后再看趋势会更明显。</div>
+    <div class="historyTable" id="historyTable"></div>
+  </div>
+</div>
+
 <script>
-const KEY='metal-price-simple-v2';
-const HIS='metal-price-history-v2';
+const KEY='metal-price-simple-v3';
+const HIS='metal-price-history-v3';
+const LEGACY_KEYS=['metal-price-simple-v2','metal-price-history-v2'];
 const $=id=>document.getElementById(id);
-const state={items:load(KEY,[]),history:load(HIS,[]),editingId:null};
+const state={items:loadItems(),history:loadHistory(),editingId:null,currentTrendId:null,currentRange:90};
+
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+function loadItems(){
+  let cur=load(KEY,null); if(cur) return cur;
+  const legacy=load(LEGACY_KEYS[0],[]); if(Array.isArray(legacy) && legacy.length){ localStorage.setItem(KEY,JSON.stringify(legacy)); return legacy; }
+  return [];
+}
+function loadHistory(){
+  let cur=load(HIS,null); if(cur) return cur;
+  const legacy=load(LEGACY_KEYS[1],[]); if(Array.isArray(legacy)){ localStorage.setItem(HIS,JSON.stringify(legacy)); return legacy; }
+  return [];
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(state.items));localStorage.setItem(HIS,JSON.stringify(state.history));render();}
 function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
 function fmtDate(ts){const d=new Date(ts);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function fmtDay(ts){const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()}`}
+function num(v){return Number(v)||0}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function getSeries(id){
+  const item=state.items.find(v=>v.id===id); if(!item) return [];
+  const rows=state.history.filter(h=>h.itemId===id).map(h=>({time:h.time,price:num(h.price),source:'history'}));
+  rows.push({time:item.updatedAt,price:num(item.price),source:'current'});
+  rows.sort((a,b)=>a.time-b.time);
+  return rows;
+}
+function getPrevPrice(id){
+  const series=getSeries(id);
+  if(series.length<2) return null;
+  return series[series.length-2].price;
+}
+function getDeltaClass(delta){ if(delta>0) return 'delta-up'; if(delta<0) return 'delta-down'; return 'delta-flat'; }
+function getDeltaText(delta){ if(delta>0) return `+${delta.toFixed(2)}`; if(delta<0) return delta.toFixed(2); return '0.00'; }
+
 function render(){
   const q=$('search').value.trim().toLowerCase(); const cat=$('filterCat').value;
   const list=state.items
     .filter(x=>!cat||x.category===cat)
-    .filter(x=>!q||x.name.toLowerCase().includes(q)||x.category.toLowerCase().includes(q)||String(x.price).includes(q))
+    .filter(x=>!q||x.name.toLowerCase().includes(q)||x.category.toLowerCase().includes(q)||String(x.price).includes(q)||(x.remark||'').toLowerCase().includes(q))
     .sort((a,b)=>a.category.localeCompare(b.category,'zh')||a.name.localeCompare(b.name,'zh'));
-  $('list').innerHTML=list.length?list.map(x=>`
+  $('list').innerHTML=list.length?list.map(x=>{
+      const prev=getPrevPrice(x.id); const delta=prev==null?null:num(x.price)-num(prev);
+      return `
     <div class="item">
       <div class="top">
         <div>
           <div><span class="tag">${escapeHtml(x.category)}</span></div>
           <div class="name">${escapeHtml(x.name)}</div>
           <div class="muted">更新：${fmtDate(x.updatedAt)}${x.remark?` ｜ ${escapeHtml(x.remark)}`:''}</div>
+          <div class="tiny" style="margin-top:4px">${delta==null?'还没有历史变动':`较上次：<span class="${getDeltaClass(delta)}">${getDeltaText(delta)}</span>`}</div>
         </div>
-        <div class="price">¥ ${Number(x.price).toFixed(2)}</div>
+        <div class="price">¥ ${num(x.price).toFixed(2)}</div>
       </div>
       <div class="actions">
         <button class="secondary" onclick="editItem('${x.id}')">编辑</button>
-        <button class="secondary" onclick="showHistory('${x.id}')">历史</button>
+        <button class="secondary" onclick="openTrend('${x.id}')">趋势</button>
         <button class="secondary" onclick="deleteItem('${x.id}')">删除</button>
       </div>
-      <div id="his-${x.id}" class="muted" style="margin-top:8px;display:none"></div>
-    </div>`).join(''):'<div class="empty">还没有数据，先录入几条常用品类。</div>';
+    </div>`;
+    }).join(''):'<div class="empty">还没有数据，先录入几条常用品类。</div>';
 }
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function editItem(id){const x=state.items.find(v=>v.id===id); if(!x)return; state.editingId=id; $('cat').value=x.category; $('name').value=x.name; $('price').value=x.price; $('remark').value=x.remark||''; window.scrollTo({top:0,behavior:'smooth'});}
-function showHistory(id){const box=document.getElementById(`his-${id}`); const rows=state.history.filter(h=>h.itemId===id).sort((a,b)=>b.time-a.time).slice(0,10); box.style.display=box.style.display==='none'?'block':'none'; if(box.style.display==='block'){box.innerHTML=rows.length?rows.map(r=>`${fmtDate(r.time)}：¥ ${Number(r.price).toFixed(2)}`).join('<br>'):'暂无历史';}}
-function deleteItem(id){if(!confirm('确认删除这条价格？'))return; state.items=state.items.filter(x=>x.id!==id); save();}
+function deleteItem(id){if(!confirm('确认删除这条价格？'))return; state.items=state.items.filter(x=>x.id!==id); state.history=state.history.filter(x=>x.itemId!==id); save(); if(state.currentTrendId===id) closeTrend();}
+
 $('saveBtn').onclick=()=>{
   const category=$('cat').value.trim(), name=$('name').value.trim(), price=Number($('price').value), remark=$('remark').value.trim();
   if(!name||!Number.isFinite(price)){alert('请先填名称和价格');return;}
   if(state.editingId){
     const x=state.items.find(v=>v.id===state.editingId); if(!x)return;
-    if(Number(x.price)!==price) state.history.push({itemId:x.id,price:x.price,time:Date.now()});
+    if(num(x.price)!==price) state.history.push({itemId:x.id,price:num(x.price),time:Date.now()});
     Object.assign(x,{category,name,price,remark,updatedAt:Date.now()});
     state.editingId=null;
   }else{
     const existing=state.items.find(v=>v.category===category&&v.name===name);
-    if(existing){ if(Number(existing.price)!==price) state.history.push({itemId:existing.id,price:existing.price,time:Date.now()}); Object.assign(existing,{price,remark,updatedAt:Date.now()}); }
-    else state.items.push({id:uid(),category,name,price,remark,updatedAt:Date.now()});
+    if(existing){
+      if(num(existing.price)!==price) state.history.push({itemId:existing.id,price:num(existing.price),time:Date.now()});
+      Object.assign(existing,{price,remark,updatedAt:Date.now()});
+    } else {
+      state.items.push({id:uid(),category,name,price,remark,updatedAt:Date.now()});
+    }
   }
   clearForm(); save();
 };
 function clearForm(){$('cat').value='废钢'; $('name').value=''; $('price').value=''; $('remark').value=''; state.editingId=null;}
 $('resetBtn').onclick=clearForm;
 $('search').oninput=render; $('filterCat').onchange=render;
-$('loadDemoBtn').onclick=()=>{ if(!confirm('会加入一批示例数据，继续吗？'))return; const demo=[['废钢','重废',2.35],['废钢','钢筋头',2.48],['铜','紫铜',56],['铜','黄铜',38.5],['铝','断桥铝',14.2],['不锈钢','304',8.2]]; demo.forEach(([category,name,price])=>{ if(!state.items.find(v=>v.category===category&&v.name===name)) state.items.push({id:uid(),category,name,price,remark:'',updatedAt:Date.now()});}); save(); };
-$('exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify({items:state.items,history:state.history},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='metal-price-backup.json'; a.click(); URL.revokeObjectURL(a.href); };
+$('loadDemoBtn').onclick=()=>{ if(!confirm('会加入一批示例数据和趋势示例，继续吗？'))return; const now=Date.now(); const demo=[
+  {category:'废钢',name:'重废',price:2.35,h:[2.20,2.28,2.30]},
+  {category:'废钢',name:'钢筋头',price:2.48,h:[2.36,2.40,2.45]},
+  {category:'铜',name:'紫铜',price:56,h:[53.8,54.6,55.2]},
+  {category:'铜',name:'黄铜',price:38.5,h:[37.8,38.0,38.2]},
+  {category:'铝',name:'断桥铝',price:14.2,h:[13.6,13.9,14.0]},
+  {category:'不锈钢',name:'304',price:8.2,h:[8.0,8.1,8.05]}
+];
+  demo.forEach((d,i)=>{
+    let item=state.items.find(v=>v.category===d.category&&v.name===d.name);
+    if(!item){ item={id:uid(),category:d.category,name:d.name,price:d.price,remark:'',updatedAt:now-(6-i)*86400000}; state.items.push(item); }
+    d.h.forEach((p,idx)=>{ if(!state.history.find(h=>h.itemId===item.id&&h.price===p)){ state.history.push({itemId:item.id,price:p,time:now-(28-idx*9)*86400000}); } });
+    item.price=d.price; item.updatedAt=now-(i*3600000);
+  });
+  save();
+};
+$('exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify({items:state.items,history:state.history,version:'trend-v1'},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='metal-price-backup-trend.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=e=>{ const file=e.target.files[0]; if(!file)return; const fr=new FileReader(); fr.onload=()=>{ try{ const data=JSON.parse(fr.result); if(!Array.isArray(data.items)) throw new Error('bad'); state.items=data.items; state.history=Array.isArray(data.history)?data.history:[]; save(); alert('导入成功'); }catch(err){ alert('导入失败：文件格式不对'); } }; fr.readAsText(file); };
+
+function openTrend(id){ state.currentTrendId=id; $('trendModal').classList.add('show'); $('trendModal').setAttribute('aria-hidden','false'); drawTrend(); }
+function closeTrend(){ $('trendModal').classList.remove('show'); $('trendModal').setAttribute('aria-hidden','true'); }
+$('closeTrend').onclick=closeTrend;
+$('trendModal').addEventListener('click',e=>{ if(e.target.id==='trendModal') closeTrend(); });
+document.querySelectorAll('.rangeBtn').forEach(btn=>btn.onclick=()=>{ state.currentRange=Number(btn.dataset.range); drawTrend(); });
+
+function drawTrend(){
+  const id=state.currentTrendId; const item=state.items.find(v=>v.id===id); if(!item) return;
+  $('trendTitle').textContent=`${item.category} - ${item.name}`;
+  $('trendSub').textContent=`当前价格：¥ ${num(item.price).toFixed(2)}${item.remark?` ｜ ${item.remark}`:''}`;
+  const allSeries=getSeries(id);
+  const cutoff=state.currentRange>0 ? Date.now()-state.currentRange*86400000 : 0;
+  let series=allSeries.filter(p=>!cutoff || p.time>=cutoff);
+  if(series.length===0) series=allSeries.slice(-1);
+  const prev=allSeries.length>=2 ? allSeries[allSeries.length-2].price : null;
+  const delta=prev==null ? null : num(item.price)-num(prev);
+  $('statNow').textContent=`¥ ${num(item.price).toFixed(2)}`;
+  $('statDelta').innerHTML=delta==null?'-':`<span class="${getDeltaClass(delta)}">${getDeltaText(delta)}</span>`;
+  $('statCount').textContent=String(allSeries.length);
+
+  const canvas=$('trendCanvas'); const ctx=canvas.getContext('2d'); const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  if(series.length<2){ $('trendEmpty').style.display='block'; } else { $('trendEmpty').style.display='none'; }
+
+  const pad={l:44,r:16,t:18,b:30};
+  const vals=series.map(s=>num(s.price));
+  const min=Math.min(...vals), max=Math.max(...vals);
+  const lo=min===max?min-1:min-(max-min)*0.15; const hi=min===max?max+1:max+(max-min)*0.15;
+  const x=(i)=> pad.l + (W-pad.l-pad.r) * (series.length===1 ? 0.5 : i/(series.length-1));
+  const y=(v)=> H-pad.b - (H-pad.t-pad.b) * ((v-lo)/(hi-lo));
+
+  ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1;
+  for(let i=0;i<4;i++){
+    const yy=pad.t + (H-pad.t-pad.b)*(i/3);
+    ctx.beginPath(); ctx.moveTo(pad.l,yy); ctx.lineTo(W-pad.r,yy); ctx.stroke();
+    const val=(hi - (hi-lo)*(i/3)).toFixed(2);
+    ctx.fillStyle='#64748b'; ctx.font='12px sans-serif'; ctx.fillText(val,6,yy+4);
+  }
+
+  ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.beginPath();
+  series.forEach((p,i)=>{ const xx=x(i), yy=y(num(p.price)); if(i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy); });
+  ctx.stroke();
+  ctx.fillStyle='#0f172a';
+  series.forEach((p,i)=>{ const xx=x(i), yy=y(num(p.price)); ctx.beginPath(); ctx.arc(xx,yy,3.5,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#64748b'; ctx.font='12px sans-serif'; ctx.textAlign='center'; ctx.fillText(fmtDay(p.time),xx,H-10); ctx.fillStyle='#0f172a'; });
+  ctx.textAlign='left';
+
+  const rows=[...allSeries].sort((a,b)=>b.time-a.time).slice(0,12);
+  $('historyTable').innerHTML=`<div class="historyRow"><div>时间</div><div>价格</div><div>来源</div></div>` + rows.map(r=>`<div class="historyRow"><div>${fmtDate(r.time)}</div><div>¥ ${num(r.price).toFixed(2)}</div><div>${r.source==='current'?'当前价':'历史价'}</div></div>`).join('');
+}
+
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 render();
 </script>
